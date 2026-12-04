@@ -39,7 +39,7 @@ if ($page === 'login') {
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
       <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
-      <link rel="stylesheet" href="../assets/admin.css" />
+      <link rel="stylesheet" href="/assets/admin.css" />
     </head>
     <body>
       <div class="login-wrap">
@@ -231,13 +231,22 @@ $projects = ($page === 'overview' || $page === 'projects') ? fetchProjectStats($
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../assets/admin.css" />
+  <link rel="stylesheet" href="/assets/admin.css" />
 </head>
 <body>
-  <div class="layout">
-    <aside class="sidebar">
-      <div class="brand"><?php echo h($brand); ?><span>.</span></div>
-      <p class="muted" style="color:#9fb7ad;margin:0">Sales & payments</p>
+  <div class="layout" id="adminLayout">
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+    <aside class="sidebar" id="adminSidebar" aria-label="Admin menu">
+      <div class="sidebar-top">
+        <div>
+          <div class="brand"><?php echo h($brand); ?><span>.</span></div>
+          <p class="muted" style="color:#9fb7ad;margin:0">Sales & payments</p>
+        </div>
+        <button class="sidebar-close" id="sidebarClose" type="button" aria-label="Close menu">
+          <span></span><span></span>
+        </button>
+      </div>
       <nav>
         <?php foreach ($nav as $key => $label): ?>
           <a class="<?php echo $page === $key ? 'active' : ''; ?>" href="?page=<?php echo h($key); ?>"><?php echo h($label); ?></a>
@@ -252,6 +261,13 @@ $projects = ($page === 'overview' || $page === 'projects') ? fetchProjectStats($
     </aside>
 
     <main class="content">
+      <div class="mobile-bar">
+        <button class="menu-toggle" id="menuToggle" type="button" aria-label="Open menu" aria-controls="adminSidebar" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+        <div class="mobile-bar-title"><?php echo h($nav[$page]); ?></div>
+      </div>
+
       <div class="topbar">
         <div>
           <h1><?php echo h($nav[$page]); ?></h1>
@@ -656,5 +672,32 @@ $projects = ($page === 'overview' || $page === 'projects') ? fetchProjectStats($
       </footer>
     </main>
   </div>
+
+  <script>
+    (function () {
+      const layout = document.getElementById('adminLayout');
+      const toggle = document.getElementById('menuToggle');
+      const closeBtn = document.getElementById('sidebarClose');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      if (!layout || !toggle || !backdrop) return;
+
+      function setOpen(open) {
+        layout.classList.toggle('sidebar-open', open);
+        backdrop.hidden = !open;
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        document.body.classList.toggle('no-scroll', open);
+      }
+
+      toggle.addEventListener('click', () => setOpen(!layout.classList.contains('sidebar-open')));
+      if (closeBtn) closeBtn.addEventListener('click', () => setOpen(false));
+      backdrop.addEventListener('click', () => setOpen(false));
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') setOpen(false);
+      });
+      window.addEventListener('resize', () => {
+        if (window.innerWidth > 980) setOpen(false);
+      });
+    })();
+  </script>
 </body>
 </html>
