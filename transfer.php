@@ -115,7 +115,7 @@ $labels = [
 
         <div class="stack">
           <button class="btn btn-primary" type="button" onclick="location.href='check/<?php echo rawurlencode($tx); ?>'">
-            I've paid — check status
+            I've paid, check status
           </button>
           <button class="btn btn-ghost" type="button" onclick="location.reload()">Refresh details</button>
         </div>
