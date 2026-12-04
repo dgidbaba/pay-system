@@ -1,86 +1,75 @@
 <?php
-require_once 'config/db.php';
+require_once __DIR__ . '/includes/bootstrap.php';
 
 /*
 |--------------------------------------------------------------------------
 | HANDLE REDIRECT (GET)
 |--------------------------------------------------------------------------
 */
-if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['reference'])) {
-
-    $ref = $_GET['reference'];
-
-    // redirect user to check page
-    header("Location: /check?tx=" . urlencode($ref));
-    exit;
-}
-
-/*
-|--------------------------------------------------------------------------
-| HANDLE WEBHOOK (POST JSON)
-|--------------------------------------------------------------------------
-*/
-$input = file_get_contents("php://input");
-$data = json_decode($input, true);
-
-// log for debugging
-file_put_contents("callback_log.txt", $input . "\n", FILE_APPEND);
-
-if (!$data || !isset($data['Body'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    $ref = $_GET['reference'] ?? ($_GET['tx'] ?? ($_GET['merchantReference'] ?? null));
+    if ($ref) {
+        header('Location: /check?tx=' . urlencode($ref));
+        exit;
+    }
     http_response_code(400);
-    exit("Invalid payload");
+    exit('Missing reference');
 }
 
 /*
 |--------------------------------------------------------------------------
-| EXTRACT DATA
+| HANDLE WEBHOOK (POST)
 |--------------------------------------------------------------------------
 */
-$body = $data['Body'];
+$raw = file_get_contents('php://input');
+@file_put_contents(__DIR__ . '/callback_log.txt', date('c') . ' ' . $raw . "\n", FILE_APPEND);
 
-$transaction_ref = $body['transaction_ref'] ?? null;
-$status = strtolower($body['transaction_status'] ?? '');
+$headers = function_exists('getallheaders') ? getallheaders() : [];
+$active = getActiveGatewayName($pdo);
 
-/*
-|--------------------------------------------------------------------------
-| VALIDATE
-|--------------------------------------------------------------------------
-*/
-if (!$transaction_ref) {
+// Prefer parsing with the active gateway; fall back to the other if needed
+$candidates = [$active];
+foreach (array_keys(GatewayManager::available()) as $name) {
+    if ($name !== $active) {
+        $candidates[] = $name;
+    }
+}
+
+$parsed = null;
+$usedGateway = null;
+
+foreach ($candidates as $name) {
+    $gateway = GatewayManager::make($pdo, $name);
+    $result = $gateway->handleWebhook($raw, $headers);
+    if (!empty($result['ok']) && !empty($result['transaction_id'])) {
+        $parsed = $result;
+        $usedGateway = $name;
+        break;
+    }
+}
+
+if (!$parsed) {
     http_response_code(400);
-    exit("No transaction ref");
+    exit('Invalid payload');
 }
 
-/*
-|--------------------------------------------------------------------------
-| UPDATE DATABASE
-|--------------------------------------------------------------------------
-*/
+$transactionId = $parsed['transaction_id'];
+$status = $parsed['status'] ?? 'pending';
+$gatewayRef = $parsed['gateway_reference'] ?? $transactionId;
+
 if ($status === 'success') {
-
-    $stmt = $pdo->prepare("
-        UPDATE transactions 
-        SET status = 'success', payment_reference = ?
-        WHERE transaction_id = ?
-    ");
-
-    $stmt->execute([$transaction_ref, $transaction_ref]);
-
+    $stmt = $pdo->prepare(
+        "UPDATE transactions
+         SET status = 'success', payment_reference = ?, gateway_reference = COALESCE(gateway_reference, ?), gateway = COALESCE(gateway, ?)
+         WHERE transaction_id = ?"
+    );
+    $stmt->execute([$gatewayRef, $gatewayRef, $usedGateway, $transactionId]);
 } elseif ($status === 'failed') {
-
-    $stmt = $pdo->prepare("
-        UPDATE transactions 
-        SET status = 'failed'
-        WHERE transaction_id = ?
-    ");
-
-    $stmt->execute([$transaction_ref]);
+    $stmt = $pdo->prepare(
+        "UPDATE transactions SET status = 'failed' WHERE transaction_id = ?"
+    );
+    $stmt->execute([$transactionId]);
 }
 
-/*
-|--------------------------------------------------------------------------
-| RESPONSE BACK TO SQUAD
-|--------------------------------------------------------------------------
-*/
 http_response_code(200);
-echo "OK";
+echo 'OK';

@@ -1,67 +1,57 @@
 <?php
 
+/**
+ * Backward-compatible wrappers. Prefer GatewayManager in new code.
+ */
+require_once __DIR__ . '/../includes/bootstrap.php';
+
 function squadInitiatePayment($data)
 {
-    $secret = "sk_5a41c8fcc8f21c4a08f0ea34208e03404ecda0b4";
-
-    $payload = [
-        "amount" => $data['amount'] * 100,
-        "email" => $data['email'],
-        "currency" => "NGN",
-        "initiate_type" => "inline",
-        "transaction_ref" => $data['transaction_id'],
-        "callback_url" => $data['callback_url'],
-        "payment_channels" =>  ['transfer']
-    ];
-
-    $ch = curl_init();
-    curl_setopt($ch, CURLOPT_URL, "https://api-d.squadco.com/transaction/initiate"); // production endpoint
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
-    curl_setopt($ch, CURLOPT_HTTPHEADER, [
-        "Authorization: Bearer $secret",
-        "Content-Type: application/json"
+    global $pdo;
+    $gateway = GatewayManager::make($pdo, 'squad');
+    $result = $gateway->initiate([
+        'amount' => $data['amount'],
+        'transaction_id' => $data['transaction_id'],
+        'name' => $data['name'] ?? 'Customer',
+        'email' => $data['email'],
+        'callback_url' => $data['callback_url'],
+        'redirect_url' => $data['callback_url'],
     ]);
 
-    $response = curl_exec($ch);
-
-    if (curl_errno($ch)) {
+    if (!empty($result['ok'])) {
         return [
-            "error" => true,
-            "message" => curl_error($ch)
+            'data' => [
+                'checkout_url' => $result['payment_url'],
+            ],
         ];
     }
 
-    curl_close($ch);
-
-    return json_decode($response, true);
+    return [
+        'message' => $result['message'] ?? 'Payment init failed',
+        'debug' => $result['raw'] ?? null,
+    ];
 }
 
-/*
-|--------------------------------------------------------------------------
-| VERIFY PAYMENT
-|--------------------------------------------------------------------------
-*/
 function squadVerifyPayment($transaction_ref)
 {
-    $secret = "sk_5a41c8fcc8f21c4a08f0ea34208e03404ecda0b4";
+    global $pdo;
+    $gateway = GatewayManager::make($pdo, 'squad');
+    $result = $gateway->verify($transaction_ref);
 
-    $ch = curl_init();
-    curl_setopt($ch, CURLOPT_URL, "https://api-d.squadco.com/transaction/verify/" . $transaction_ref);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, [
-        "Authorization: Bearer $secret"
-    ]);
-
-    $response = curl_exec($ch);
-
-    if (curl_errno($ch)) {
+    if (empty($result['ok'])) {
         return null;
     }
 
-    curl_close($ch);
+    $statusMap = [
+        'success' => 'Success',
+        'failed' => 'Failed',
+        'pending' => 'Pending',
+    ];
 
-    return json_decode($response, true);
+    return [
+        'data' => [
+            'transaction_status' => $statusMap[$result['status']] ?? 'Pending',
+        ],
+        'raw' => $result['raw'] ?? null,
+    ];
 }
