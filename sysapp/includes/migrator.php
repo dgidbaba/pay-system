@@ -17,6 +17,7 @@ function migratorExpectedSettingsDefaults(): array
         'pay_notice' => $config['defaults']['pay_notice'] ?? '',
         'pay_instructions' => $config['defaults']['pay_instructions'] ?? '',
         'check_notice' => $config['defaults']['check_notice'] ?? '',
+        'checkout_open_mode' => $config['checkout_open_mode'] ?? 'preload_tab',
     ];
 }
 
@@ -78,6 +79,16 @@ function migratorExpectedTransactionColumns(): array
         'updated_at' => [
             'definition' => "TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP",
             'required' => true,
+        ],
+        'payment_payload' => [
+            'definition' => "LONGTEXT NULL",
+            'required' => true,
+            'after' => 'gateway_reference',
+        ],
+        'checkout_mode' => [
+            'definition' => "VARCHAR(32) NULL",
+            'required' => true,
+            'after' => 'gateway',
         ],
     ];
 }
@@ -257,7 +268,9 @@ function runSafeMigration(PDO $pdo): array
                     phone VARCHAR(64) NULL,
                     status VARCHAR(32) NULL DEFAULT 'pending',
                     gateway VARCHAR(32) NULL,
+                    checkout_mode VARCHAR(32) NULL,
                     gateway_reference VARCHAR(191) NULL,
+                    payment_payload LONGTEXT NULL,
                     payment_reference VARCHAR(191) NULL,
                     link TEXT NULL,
                     created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,

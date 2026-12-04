@@ -121,8 +121,52 @@ button, .btn {
   height: 100vh;
 }
 
+.sidebar {
+  display: flex;
+  flex-direction: column;
+}
 .sidebar .brand { color: #fff; font-size: 1.6rem; }
-.sidebar nav { margin-top: 28px; display: grid; gap: 6px; }
+.sidebar nav { margin-top: 28px; display: grid; gap: 6px; flex: 1; }
+.sidebar-branding {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  font-size: 0.78rem;
+  color: #9fb7ad;
+  line-height: 1.45;
+}
+.sidebar-branding-label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.68rem;
+  margin-bottom: 4px;
+}
+.sidebar-branding strong {
+  display: block;
+  color: #e8f2ee;
+  font-size: 0.88rem;
+  margin-bottom: 4px;
+}
+.sidebar-branding a {
+  color: #7dd3b0;
+  padding: 0;
+  font-weight: 600;
+}
+.sidebar-branding a:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+.admin-footer {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.admin-footer a {
+  color: var(--accent-deep);
+  font-weight: 600;
+}
 .sidebar a {
   color: #c9ddd5;
   text-decoration: none;
