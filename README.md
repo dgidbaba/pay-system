@@ -25,4 +25,4 @@ Visiting `/` or `/pay` without valid link data shows a broken-link page (no admi
 
 Checkout open behaviour and optional page notices are controlled in Admin → Settings / Page content.
 
-Per-gateway callback URLs are listed under Admin → Callbacks. Account-details gateways use `/transfer?tx=...`.
+Per-gateway callback URLs are listed under Admin → Callbacks. Account-details gateways use `/transfer/{tx}`. Status pages use `/check/{tx}` so provider redirects that append `?reference=` do not break the link.

@@ -146,12 +146,12 @@ $openMode = getCheckoutOpenMode($pdo);
 
       if (checkoutMode === 'account_details') {
         if (preloadedTab) preloadedTab.close();
-        window.location.href = data.details_url || ('transfer?tx=' + encodeURIComponent(data.tx));
+        window.location.href = data.details_url || ('transfer/' + encodeURIComponent(data.tx));
         return;
       }
 
       const paymentUrl = data.payment_url;
-      const statusUrl = 'check?tx=' + encodeURIComponent(data.tx);
+      const statusUrl = 'check/' + encodeURIComponent(data.tx);
 
       if (openMode === 'same_page') {
         if (preloadedTab) preloadedTab.close();

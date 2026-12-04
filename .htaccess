@@ -14,6 +14,11 @@ RewriteRule ^admin/(.*)$ admin/$1 [L,QSA]
 # Per-gateway callbacks: /callback/squad, /callback/fincra
 RewriteRule ^callback/([a-zA-Z0-9_-]+)/?$ callback.php?gateway=$1 [L,QSA]
 
+# Status / transfer path URLs: /check/{tx} and /transfer/{tx}
+# Providers often append ?reference=... — QSA keeps those params intact
+RewriteRule ^check/([A-Za-z0-9_-]+)/?$ check.php?tx=$1 [L,QSA]
+RewriteRule ^transfer/([A-Za-z0-9_-]+)/?$ transfer.php?tx=$1 [L,QSA]
+
 # remove .php extension
 RewriteCond %{REQUEST_FILENAME}.php -f
 RewriteRule ^([^\.]+)$ $1.php [L]

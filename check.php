@@ -1,21 +1,21 @@
 <?php
 require_once __DIR__ . '/includes/bootstrap.php';
-
 require_once __DIR__ . '/includes/broken_link.php';
+require_once __DIR__ . '/includes/transaction_ref.php';
 
-$tx = $_GET['tx'] ?? null;
 $brandEarly = getBrandName($pdo);
+$tx = resolveRequestTransactionRef();
 if (!$tx) {
     renderBrokenLinkPage($brandEarly);
 }
 
-$stmt = $pdo->prepare('SELECT * FROM transactions WHERE transaction_id = ?');
-$stmt->execute([$tx]);
-$data = $stmt->fetch();
-
+$data = findTransactionByRef($pdo, $tx);
 if (!$data) {
     renderBrokenLinkPage($brandEarly);
 }
+
+// Canonical id from DB (in case lookup matched gateway_reference)
+$tx = $data['transaction_id'];
 
 $status = $data['status'];
 $link = $data['link'] ?? '';
