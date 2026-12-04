@@ -12,8 +12,8 @@ Off-app payment checkout with modular gateways and a sales admin CRM.
 ## Deploy notes
 
 1. Point the host document root at `sysapp/`
-2. Run `sql/migration.sql` (or let the app auto-create `settings` + add columns when DB user allows ALTER)
-3. Open `/admin/` and sign in with the password from `config/app.php` (`admin_password`)
+2. Open `/admin/` → **Settings** → **Run migration** (safe/additive; will not wipe an existing DB). `sql/migration.sql` is the manual equivalent.
+3. Sign in with the password from `config/app.php` (`admin_password`), then change it in Settings
 4. Set Fincra keys under **Gateways** before switching active gateway to Fincra
 5. Confirm **Settings → Admin email** (default `paypoint@payfa.app`)
 
