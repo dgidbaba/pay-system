@@ -46,6 +46,7 @@ if ($page === 'login') {
         <form class="login-card" method="POST">
           <div class="brand"><?php echo h($brand); ?><span>.</span></div>
           <p class="muted">Sales dashboard login</p>
+          <p class="muted" style="margin-top:8px;font-size:0.8rem">Built by ByteBloom Tech LTD</p>
           <?php if ($error): ?><div class="alert err"><?php echo h($error); ?></div><?php endif; ?>
           <label for="password">Password</label>
           <input type="password" id="password" name="password" required autofocus />
@@ -129,6 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'save_content') {
+        // Empty strings are intentional — fields are nullable / optional
         setSetting($pdo, 'pay_notice', trim($_POST['pay_notice'] ?? ''));
         setSetting($pdo, 'pay_instructions', trim($_POST['pay_instructions'] ?? ''));
         setSetting($pdo, 'check_notice', trim($_POST['check_notice'] ?? ''));
@@ -164,6 +166,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         setSetting($pdo, 'brand_name', trim($_POST['brand_name'] ?? 'Payfa'));
         setSetting($pdo, 'base_url', rtrim(trim($_POST['base_url'] ?? ''), '/'));
         setSetting($pdo, 'admin_email', trim($_POST['admin_email'] ?? ''));
+        $openMode = strtolower(trim($_POST['checkout_open_mode'] ?? 'preload_tab'));
+        if (!in_array($openMode, ['preload_tab', 'same_page', 'new_tab_after'], true)) {
+            $openMode = 'preload_tab';
+        }
+        setSetting($pdo, 'checkout_open_mode', $openMode);
         $newPass = trim($_POST['admin_password'] ?? '');
         if ($newPass !== '') {
             setSetting($pdo, 'admin_password', $newPass);
@@ -201,8 +208,12 @@ $nav = [
     'linker' => 'Link generator',
     'content' => 'Page content',
     'gateways' => 'Gateways',
+    'callbacks' => 'Callbacks',
     'settings' => 'Settings',
 ];
+
+$techBrand = appConfig()['tech_brand'] ?? 'ByteBloom Tech LTD';
+$techIg = appConfig()['tech_instagram'] ?? 'https://instagram.com/bytebloomtechltd';
 
 if (!isset($nav[$page])) {
     $page = 'overview';
@@ -233,6 +244,11 @@ $projects = ($page === 'overview' || $page === 'projects') ? fetchProjectStats($
         <?php endforeach; ?>
         <a href="?page=logout">Logout</a>
       </nav>
+      <div class="sidebar-branding">
+        <div class="sidebar-branding-label">Built by</div>
+        <strong><?php echo h($techBrand); ?></strong>
+        <a href="<?php echo h($techIg); ?>" target="_blank" rel="noopener">@bytebloomtechltd</a>
+      </div>
     </aside>
 
     <main class="content">
@@ -429,17 +445,56 @@ $projects = ($page === 'overview' || $page === 'projects') ? fetchProjectStats($
       <?php if ($page === 'content'): ?>
         <div class="panel">
           <h2>Notices & instructions</h2>
-          <p class="muted">Shown on the public payment and status pages.</p>
+          <p class="muted">Optional. Leave any field blank to hide it on the public pages.</p>
           <form method="POST" class="stack-form">
             <input type="hidden" name="action" value="save_content" />
-            <label>Pay page notice</label>
-            <textarea name="pay_notice"><?php echo h(getSetting($pdo, 'pay_notice', $config['defaults']['pay_notice'])); ?></textarea>
-            <label>Pay page instructions</label>
-            <textarea name="pay_instructions"><?php echo h(getSetting($pdo, 'pay_instructions', $config['defaults']['pay_instructions'])); ?></textarea>
-            <label>Status page notice</label>
-            <textarea name="check_notice"><?php echo h(getSetting($pdo, 'check_notice', $config['defaults']['check_notice'])); ?></textarea>
+            <label>Pay page notice <span class="muted">(optional)</span></label>
+            <textarea name="pay_notice" placeholder="Leave blank to hide"><?php echo h(getPageContent($pdo, 'pay_notice')); ?></textarea>
+            <label>Pay page instructions <span class="muted">(optional)</span></label>
+            <textarea name="pay_instructions" placeholder="Leave blank to hide"><?php echo h(getPageContent($pdo, 'pay_instructions')); ?></textarea>
+            <label>Status page notice <span class="muted">(optional)</span></label>
+            <textarea name="check_notice" placeholder="Leave blank to hide"><?php echo h(getPageContent($pdo, 'check_notice')); ?></textarea>
             <div style="margin-top:12px"><button type="submit">Save content</button></div>
           </form>
+        </div>
+      <?php endif; ?>
+
+      <?php if ($page === 'callbacks'): ?>
+        <?php $callbackRows = GatewayManager::allCallbackEndpoints($pdo); ?>
+        <div class="panel">
+          <h2>Gateway callbacks</h2>
+          <p class="muted">
+            Every gateway has a dedicated callback URL. Configure these in each provider dashboard.
+            Shared <code>/callback</code> still auto-detects when the gateway is not in the path.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Gateway</th>
+                  <th>Label</th>
+                  <th>Method</th>
+                  <th>URL</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+              <?php foreach ($callbackRows as $row): ?>
+                <tr>
+                  <td><?php echo h($row['gateway_label']); ?></td>
+                  <td><?php echo h($row['label']); ?></td>
+                  <td><?php echo h($row['method']); ?></td>
+                  <td>
+                    <div class="output" style="margin:0;padding:8px 10px" id="cb-<?php echo h(md5($row['url'] . $row['label'])); ?>"><?php echo h($row['url']); ?></div>
+                    <button class="btn btn-ghost" type="button" style="margin-top:6px;padding:8px 10px"
+                      onclick="navigator.clipboard.writeText(document.getElementById('cb-<?php echo h(md5($row['url'] . $row['label'])); ?>').innerText)">Copy</button>
+                  </td>
+                  <td class="muted"><?php echo h($row['notes'] ?? ''); ?></td>
+                </tr>
+              <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
         </div>
       <?php endif; ?>
 
@@ -580,12 +635,25 @@ $projects = ($page === 'overview' || $page === 'projects') ? fetchProjectStats($
             <input name="base_url" value="<?php echo h(getBaseUrl($pdo)); ?>" />
             <label>Admin email (used for all gateway payment creates)</label>
             <input name="admin_email" type="email" value="<?php echo h(getAdminEmail($pdo)); ?>" />
+            <label>Checkout open behaviour</label>
+            <?php $openMode = getCheckoutOpenMode($pdo); ?>
+            <select name="checkout_open_mode">
+              <option value="preload_tab" <?php echo $openMode === 'preload_tab' ? 'selected' : ''; ?>>Preload empty tab, then load payment URL (best for iOS)</option>
+              <option value="same_page" <?php echo $openMode === 'same_page' ? 'selected' : ''; ?>>Same page — navigate current tab to payment URL</option>
+              <option value="new_tab_after" <?php echo $openMode === 'new_tab_after' ? 'selected' : ''; ?>>Fetch link first, then open payment URL in a new tab</option>
+            </select>
+            <p class="muted" style="margin:8px 0 0">Account-details checkouts always open the transfer page in the current tab.</p>
             <label>Change admin password (leave blank to keep)</label>
             <input name="admin_password" type="password" placeholder="New password" />
             <div style="margin-top:12px"><button type="submit">Save settings</button></div>
           </form>
         </div>
       <?php endif; ?>
+
+      <footer class="admin-footer">
+        Built by <strong><?php echo h($techBrand); ?></strong>
+        · <a href="<?php echo h($techIg); ?>" target="_blank" rel="noopener">@bytebloomtechltd</a>
+      </footer>
     </main>
   </div>
 </body>

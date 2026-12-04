@@ -89,6 +89,44 @@ function getBaseUrl(PDO $pdo): string
     return $url !== '' ? $url : appConfig()['base_url'];
 }
 
+function getCheckoutOpenMode(PDO $pdo): string
+{
+    $mode = strtolower(trim((string) getSetting(
+        $pdo,
+        'checkout_open_mode',
+        appConfig()['checkout_open_mode'] ?? 'preload_tab'
+    )));
+    $allowed = ['preload_tab', 'same_page', 'new_tab_after'];
+    return in_array($mode, $allowed, true) ? $mode : 'preload_tab';
+}
+
+/**
+ * Page content fields are nullable — empty string means "show nothing".
+ * Prefer DB value (including blank) over config defaults when a row exists.
+ */
+function getPageContent(PDO $pdo, string $key): string
+{
+    $cache = &settingsCache();
+    if (array_key_exists($key, $cache)) {
+        return trim((string) $cache[$key]);
+    }
+
+    try {
+        $stmt = $pdo->prepare('SELECT setting_value FROM settings WHERE setting_key = ? LIMIT 1');
+        $stmt->execute([$key]);
+        $row = $stmt->fetch();
+        if ($row !== false) {
+            $cache[$key] = $row['setting_value'];
+            return trim((string) $row['setting_value']);
+        }
+    } catch (Throwable $e) {
+        // fall through
+    }
+
+    $defaults = appConfig()['defaults'] ?? [];
+    return trim((string) ($defaults[$key] ?? ''));
+}
+
 function gatewayConfig(string $name): array
 {
     $config = appConfig();

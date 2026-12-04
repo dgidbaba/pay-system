@@ -49,6 +49,7 @@ class SquadGateway implements GatewayInterface
         if ($checkout) {
             return [
                 'ok' => true,
+                'mode' => 'redirect',
                 'payment_url' => $checkout,
                 'gateway_reference' => $data['transaction_id'],
                 'raw' => $body,
@@ -123,6 +124,25 @@ class SquadGateway implements GatewayInterface
             'transaction_id' => $ref,
             'status' => $mapped,
             'gateway_reference' => $ref,
+        ];
+    }
+
+    public function callbackEndpoints(string $baseUrl): array
+    {
+        $base = rtrim($baseUrl, '/');
+        return [
+            [
+                'label' => 'Squad webhook (dedicated)',
+                'url' => $base . '/callback/squad',
+                'method' => 'POST',
+                'notes' => 'Point Squad webhook URL here. Signature validation depends on Squad dashboard config.',
+            ],
+            [
+                'label' => 'Squad redirect / shared callback',
+                'url' => $base . '/callback',
+                'method' => 'GET/POST',
+                'notes' => 'GET redirects the payer to the status page. POST also accepts Squad webhooks.',
+            ],
         ];
     }
 

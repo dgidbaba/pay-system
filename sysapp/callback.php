@@ -3,6 +3,23 @@ require_once __DIR__ . '/includes/bootstrap.php';
 
 /*
 |--------------------------------------------------------------------------
+| Dedicated gateway path: /callback/squad or /callback/fincra
+| Also supports ?gateway=squad
+|--------------------------------------------------------------------------
+*/
+$pathGateway = null;
+$path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
+if (preg_match('#/callback/([a-z0-9_-]+)/?$#i', $path, $m)) {
+    $pathGateway = strtolower($m[1]);
+}
+$queryGateway = isset($_GET['gateway']) ? strtolower(trim((string) $_GET['gateway'])) : null;
+$forcedGateway = $pathGateway ?: $queryGateway;
+if ($forcedGateway && !isset(GatewayManager::available()[$forcedGateway])) {
+    $forcedGateway = null;
+}
+
+/*
+|--------------------------------------------------------------------------
 | HANDLE REDIRECT (GET)
 |--------------------------------------------------------------------------
 */
@@ -22,16 +39,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 |--------------------------------------------------------------------------
 */
 $raw = file_get_contents('php://input');
-@file_put_contents(__DIR__ . '/callback_log.txt', date('c') . ' ' . $raw . "\n", FILE_APPEND);
+@file_put_contents(
+    __DIR__ . '/callback_log.txt',
+    date('c') . ' gateway=' . ($forcedGateway ?: 'auto') . ' ' . $raw . "\n",
+    FILE_APPEND
+);
 
 $headers = function_exists('getallheaders') ? getallheaders() : [];
-$active = getActiveGatewayName($pdo);
 
-// Prefer parsing with the active gateway; fall back to the other if needed
-$candidates = [$active];
-foreach (array_keys(GatewayManager::available()) as $name) {
-    if ($name !== $active) {
-        $candidates[] = $name;
+$candidates = [];
+if ($forcedGateway) {
+    $candidates[] = $forcedGateway;
+} else {
+    $active = getActiveGatewayName($pdo);
+    $candidates[] = $active;
+    foreach (array_keys(GatewayManager::available()) as $name) {
+        if ($name !== $active) {
+            $candidates[] = $name;
+        }
     }
 }
 

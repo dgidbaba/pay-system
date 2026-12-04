@@ -1,9 +1,11 @@
 <?php
 require_once __DIR__ . '/includes/bootstrap.php';
+require_once __DIR__ . '/includes/broken_link.php';
 
 $config = appConfig();
 $SECRET_KEY = $config['link_secret'];
 $SECRET_KEYPASS = $config['link_secret'];
+$brand = getBrandName($pdo);
 
 $project = null;
 $amount = null;
@@ -12,31 +14,30 @@ $telegram = null;
 if (isset($_GET['data'])) {
     $data = decryptPaymentData($_GET['data'], $SECRET_KEY);
     if (!$data) {
-        http_response_code(403);
-        exit('Invalid or tampered link');
+        renderBrokenLinkPage($brand);
     }
     $project = $data['project'] ?? null;
     $amount = $data['amount'] ?? null;
     $telegram = $data['telegram'] ?? null;
-} else {
+} elseif (isset($_GET['project']) || isset($_GET['amount']) || isset($_GET['keypass'])) {
     $project = $_GET['project'] ?? null;
     $amount = $_GET['amount'] ?? null;
     $keypass = $_GET['keypass'] ?? null;
 
     if (!$project || !$amount || $keypass !== $SECRET_KEYPASS) {
-        http_response_code(403);
-        exit('Invalid Access');
+        renderBrokenLinkPage($brand);
     }
+} else {
+    renderBrokenLinkPage($brand);
 }
 
 if (!$project || !$amount) {
-    http_response_code(400);
-    exit('Invalid data');
+    renderBrokenLinkPage($brand);
 }
 
-$brand = getBrandName($pdo);
-$notice = trim((string) getSetting($pdo, 'pay_notice', $config['defaults']['pay_notice']));
-$instructions = trim((string) getSetting($pdo, 'pay_instructions', $config['defaults']['pay_instructions']));
+$notice = getPageContent($pdo, 'pay_notice');
+$instructions = getPageContent($pdo, 'pay_instructions');
+$openMode = getCheckoutOpenMode($pdo);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -94,12 +95,13 @@ $instructions = trim((string) getSetting($pdo, 'pay_instructions', $config['defa
           <span class="button-text">Pay Now</span>
           <span class="loading-text">Processing...</span>
         </button>
-        <div class="secure-note">Secured checkout · one gateway active</div>
+        <div class="secure-note">Fast, encrypted checkout · bank-grade security</div>
       </div>
     </section>
   </main>
 
   <script>
+    const openMode = <?php echo json_encode($openMode); ?>;
     const fullNameInput = document.getElementById('fullName');
     const phoneInput = document.getElementById('phoneNumber');
     const payButton = document.getElementById('payButton');
@@ -139,10 +141,48 @@ $instructions = trim((string) getSetting($pdo, 'pay_instructions', $config['defa
       phoneError.classList.remove('visible');
     });
 
+    function continueAfterInit(data, preloadedTab) {
+      const checkoutMode = data.checkout_mode || 'redirect';
+
+      if (checkoutMode === 'account_details') {
+        if (preloadedTab) preloadedTab.close();
+        window.location.href = data.details_url || ('transfer?tx=' + encodeURIComponent(data.tx));
+        return;
+      }
+
+      const paymentUrl = data.payment_url;
+      const statusUrl = 'check?tx=' + encodeURIComponent(data.tx);
+
+      if (openMode === 'same_page') {
+        if (preloadedTab) preloadedTab.close();
+        window.location.href = paymentUrl;
+        return;
+      }
+
+      if (openMode === 'new_tab_after') {
+        if (preloadedTab) preloadedTab.close();
+        window.open(paymentUrl, '_blank');
+        window.location.href = statusUrl;
+        return;
+      }
+
+      // preload_tab (default)
+      if (preloadedTab) {
+        preloadedTab.location.href = paymentUrl;
+      } else {
+        window.open(paymentUrl, '_blank');
+      }
+      window.location.href = statusUrl;
+    }
+
     payButton.addEventListener('click', async () => {
       if (!validate()) return;
 
-      const newTab = window.open('', '_blank');
+      let preloadedTab = null;
+      if (openMode === 'preload_tab') {
+        preloadedTab = window.open('', '_blank');
+      }
+
       payButton.classList.add('loading');
       payButton.disabled = true;
 
@@ -162,15 +202,14 @@ $instructions = trim((string) getSetting($pdo, 'pay_instructions', $config['defa
         const data = await res.json();
 
         if (data.status === 'success') {
-          if (newTab) newTab.location.href = data.payment_url;
-          window.location.href = 'check?tx=' + encodeURIComponent(data.tx);
+          continueAfterInit(data, preloadedTab);
           return;
         }
 
-        if (newTab) newTab.close();
+        if (preloadedTab) preloadedTab.close();
         alert(data.message || 'Payment failed');
       } catch (err) {
-        if (newTab) newTab.close();
+        if (preloadedTab) preloadedTab.close();
         alert('Network error');
       }
 

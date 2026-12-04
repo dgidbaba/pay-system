@@ -74,6 +74,7 @@ class FincraGateway implements GatewayInterface
         if ($link) {
             return [
                 'ok' => true,
+                'mode' => 'redirect',
                 'payment_url' => $link,
                 'gateway_reference' => $payCode ?: $data['transaction_id'],
                 'raw' => $body,
@@ -181,6 +182,25 @@ class FincraGateway implements GatewayInterface
             'transaction_id' => $ref,
             'status' => $mapped,
             'gateway_reference' => $payload['reference'] ?? ($payload['payCode'] ?? $ref),
+        ];
+    }
+
+    public function callbackEndpoints(string $baseUrl): array
+    {
+        $base = rtrim($baseUrl, '/');
+        return [
+            [
+                'label' => 'Fincra webhook (dedicated)',
+                'url' => $base . '/callback/fincra',
+                'method' => 'POST',
+                'notes' => 'Use this in the Fincra dashboard. Signature is validated with the webhook secret when set.',
+            ],
+            [
+                'label' => 'Fincra redirect / shared callback',
+                'url' => $base . '/callback',
+                'method' => 'GET/POST',
+                'notes' => 'Checkout redirectUrl can point at /check?tx=...; shared /callback still accepts webhooks.',
+            ],
         ];
     }
 

@@ -40,7 +40,6 @@ try {
         $gatewayName,
     ]);
 } catch (Throwable $e) {
-    // Fallback for DBs that have not been migrated yet
     $stmt = $pdo->prepare(
         "INSERT INTO transactions
         (transaction_id, project_name, amount, name, phone, status, link)
@@ -57,6 +56,7 @@ try {
 }
 
 $gateway = GatewayManager::make($pdo, $gatewayName);
+$dedicatedCallback = $baseUrl . '/callback/' . rawurlencode($gatewayName);
 
 $result = $gateway->initiate([
     'amount' => $amount,
@@ -64,18 +64,66 @@ $result = $gateway->initiate([
     'name' => $name,
     'phone' => $phone,
     'email' => $adminEmail,
-    'callback_url' => $baseUrl . '/callback',
+    'callback_url' => $dedicatedCallback,
     'redirect_url' => $baseUrl . '/check?tx=' . urlencode($transaction_id),
 ]);
 
-if (!empty($result['ok']) && !empty($result['payment_url'])) {
-    if (!empty($result['gateway_reference'])) {
-        $upd = $pdo->prepare('UPDATE transactions SET gateway_reference = ? WHERE transaction_id = ?');
-        $upd->execute([$result['gateway_reference'], $transaction_id]);
-    }
+if (empty($result['ok'])) {
+    echo json_encode([
+        'status' => 'error',
+        'message' => $result['message'] ?? 'Payment init failed',
+        'debug' => $result['raw'] ?? null,
+    ]);
+    exit;
+}
 
+$mode = $result['mode'] ?? (!empty($result['payment_url']) ? 'redirect' : (!empty($result['account_details']) ? 'account_details' : 'redirect'));
+$gatewayRef = $result['gateway_reference'] ?? null;
+$payloadJson = null;
+
+if ($mode === 'account_details' && !empty($result['account_details']) && is_array($result['account_details'])) {
+    $payloadJson = json_encode([
+        'mode' => 'account_details',
+        'details' => $result['account_details'],
+    ]);
+}
+
+try {
+    $upd = $pdo->prepare(
+        'UPDATE transactions
+         SET gateway_reference = COALESCE(?, gateway_reference),
+             checkout_mode = ?,
+             payment_payload = COALESCE(?, payment_payload)
+         WHERE transaction_id = ?'
+    );
+    $upd->execute([$gatewayRef, $mode, $payloadJson, $transaction_id]);
+} catch (Throwable $e) {
+    if ($gatewayRef) {
+        try {
+            $upd = $pdo->prepare('UPDATE transactions SET gateway_reference = ? WHERE transaction_id = ?');
+            $upd->execute([$gatewayRef, $transaction_id]);
+        } catch (Throwable $e2) {
+            // ignore
+        }
+    }
+}
+
+if ($mode === 'account_details') {
     echo json_encode([
         'status' => 'success',
+        'checkout_mode' => 'account_details',
+        'details_url' => 'transfer?tx=' . urlencode($transaction_id),
+        'account_details' => $result['account_details'] ?? [],
+        'tx' => $transaction_id,
+        'gateway' => $gatewayName,
+    ]);
+    exit;
+}
+
+if (!empty($result['payment_url'])) {
+    echo json_encode([
+        'status' => 'success',
+        'checkout_mode' => 'redirect',
         'payment_url' => $result['payment_url'],
         'tx' => $transaction_id,
         'gateway' => $gatewayName,

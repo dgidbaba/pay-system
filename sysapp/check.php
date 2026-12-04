@@ -1,9 +1,12 @@
 <?php
 require_once __DIR__ . '/includes/bootstrap.php';
 
+require_once __DIR__ . '/includes/broken_link.php';
+
 $tx = $_GET['tx'] ?? null;
+$brandEarly = getBrandName($pdo);
 if (!$tx) {
-    exit('Invalid access');
+    renderBrokenLinkPage($brandEarly);
 }
 
 $stmt = $pdo->prepare('SELECT * FROM transactions WHERE transaction_id = ?');
@@ -11,7 +14,7 @@ $stmt->execute([$tx]);
 $data = $stmt->fetch();
 
 if (!$data) {
-    exit('Transaction not found');
+    renderBrokenLinkPage($brandEarly);
 }
 
 $status = $data['status'];
@@ -42,9 +45,8 @@ if ($status === 'pending') {
     }
 }
 
-$brand = getBrandName($pdo);
-$config = appConfig();
-$notice = trim((string) getSetting($pdo, 'check_notice', $config['defaults']['check_notice']));
+$brand = $brandEarly;
+$notice = getPageContent($pdo, 'check_notice');
 
 $statusClass = $status === 'success' ? 'success' : ($status === 'failed' ? 'failed' : 'pending');
 $titleMap = [

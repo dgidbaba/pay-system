@@ -8,9 +8,13 @@ return [
     'base_url' => 'https://paynow.payfa.app',
     'admin_email' => 'paypoint@payfa.app',
     'active_gateway' => 'squad', // squad | fincra
+    // preload_tab | same_page | new_tab_after
+    'checkout_open_mode' => 'preload_tab',
     'currency' => 'NGN',
     'callback_path' => '/callback',
     'check_path' => '/check',
+    'tech_brand' => 'ByteBloom Tech LTD',
+    'tech_instagram' => 'https://instagram.com/bytebloomtechltd',
 
     // Shared secret used to sign encrypted payment links
     'link_secret' => '797d1cd56c22a62b9b0ac22ac194deab8e30a2de69329e16e979969568742dab',
@@ -35,9 +39,10 @@ return [
         ],
     ],
 
+    // Empty by default — admin can leave notices/instructions blank
     'defaults' => [
-        'pay_notice' => 'Pay only through the official checkout. Do not send money to personal accounts.',
-        'pay_instructions' => "1. Enter your full name and phone number.\n2. Tap Pay Now and complete the transfer on the checkout page.\n3. Return here and submit proof to activate.",
-        'check_notice' => 'Keep this page open until payment is confirmed, then submit proof to activate.',
+        'pay_notice' => '',
+        'pay_instructions' => '',
+        'check_notice' => '',
     ],
 ];

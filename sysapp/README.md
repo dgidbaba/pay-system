@@ -18,3 +18,9 @@ Off-app payment checkout with modular gateways and a sales admin CRM.
 5. Confirm **Settings → Admin email** (default `paypoint@payfa.app`)
 
 Legacy `/app-linker` redirects to `/admin/?page=linker`.
+
+Visiting `/` or `/pay` without valid link data shows a broken-link page (no admin redirect).
+
+Checkout open behaviour and optional page notices are controlled in Admin → Settings / Page content.
+
+Per-gateway callback URLs are listed under Admin → Callbacks. Account-details gateways use `/transfer?tx=...`.

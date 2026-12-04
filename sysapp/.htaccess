@@ -1,3 +1,5 @@
+DirectoryIndex index.php index.html
+
 RewriteEngine On
 
 # Serve existing files/directories as-is
@@ -8,6 +10,9 @@ RewriteRule ^ - [L]
 # Admin directory index
 RewriteRule ^admin/?$ admin/index.php [L,QSA]
 RewriteRule ^admin/(.*)$ admin/$1 [L,QSA]
+
+# Per-gateway callbacks: /callback/squad, /callback/fincra
+RewriteRule ^callback/([a-zA-Z0-9_-]+)/?$ callback.php?gateway=$1 [L,QSA]
 
 # remove .php extension
 RewriteCond %{REQUEST_FILENAME}.php -f

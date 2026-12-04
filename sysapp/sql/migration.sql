@@ -17,7 +17,8 @@ INSERT INTO settings (setting_key, setting_value) VALUES
   ('base_url', 'https://paynow.payfa.app'),
   ('pay_notice', 'Pay only through the official checkout. Do not send money to personal accounts.'),
   ('pay_instructions', '1. Enter your full name and phone number.\n2. Tap Pay Now and complete the transfer on the checkout page.\n3. Return here and submit proof to activate.'),
-  ('check_notice', 'Keep this page open until payment is confirmed, then submit proof to activate.')
+  ('check_notice', ''),
+  ('checkout_open_mode', 'preload_tab')
 ON DUPLICATE KEY UPDATE setting_key = setting_key;
 
 -- Create transactions only on fresh installs.
@@ -31,7 +32,9 @@ CREATE TABLE IF NOT EXISTS transactions (
   phone VARCHAR(64) NULL,
   status VARCHAR(32) NULL DEFAULT 'pending',
   gateway VARCHAR(32) NULL,
+  checkout_mode VARCHAR(32) NULL,
   gateway_reference VARCHAR(191) NULL,
+  payment_payload LONGTEXT NULL,
   payment_reference VARCHAR(191) NULL,
   link TEXT NULL,
   created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
@@ -43,7 +46,9 @@ CREATE TABLE IF NOT EXISTS transactions (
 -- MySQL before 8.0.12 cannot do IF NOT EXISTS on columns — use Admin → Run migration instead,
 -- or run each ALTER after checking SHOW COLUMNS FROM transactions;
 -- ALTER TABLE transactions ADD COLUMN gateway VARCHAR(32) NULL;
+-- ALTER TABLE transactions ADD COLUMN checkout_mode VARCHAR(32) NULL;
 -- ALTER TABLE transactions ADD COLUMN gateway_reference VARCHAR(191) NULL;
+-- ALTER TABLE transactions ADD COLUMN payment_payload LONGTEXT NULL;
 -- ALTER TABLE transactions ADD COLUMN payment_reference VARCHAR(191) NULL;
 -- ALTER TABLE transactions ADD COLUMN created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP;
 -- ALTER TABLE transactions ADD COLUMN updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP;
