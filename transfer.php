@@ -6,21 +6,20 @@
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/broken_link.php';
+require_once __DIR__ . '/includes/transaction_ref.php';
 
-$tx = $_GET['tx'] ?? null;
 $brand = getBrandName($pdo);
+$tx = resolveRequestTransactionRef();
 
 if (!$tx) {
     renderBrokenLinkPage($brand);
 }
 
-$stmt = $pdo->prepare('SELECT * FROM transactions WHERE transaction_id = ?');
-$stmt->execute([$tx]);
-$data = $stmt->fetch();
-
+$data = findTransactionByRef($pdo, $tx);
 if (!$data) {
     renderBrokenLinkPage($brand);
 }
+$tx = $data['transaction_id'];
 
 $details = [];
 $payloadRaw = $data['payment_payload'] ?? null;
@@ -115,7 +114,7 @@ $labels = [
         <?php endif; ?>
 
         <div class="stack">
-          <button class="btn btn-primary" type="button" onclick="location.href='check?tx=<?php echo urlencode($tx); ?>'">
+          <button class="btn btn-primary" type="button" onclick="location.href='check/<?php echo rawurlencode($tx); ?>'">
             I've paid — check status
           </button>
           <button class="btn btn-ghost" type="button" onclick="location.reload()">Refresh details</button>

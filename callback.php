@@ -24,9 +24,11 @@ if ($forcedGateway && !isset(GatewayManager::available()[$forcedGateway])) {
 |--------------------------------------------------------------------------
 */
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    $ref = $_GET['reference'] ?? ($_GET['tx'] ?? ($_GET['merchantReference'] ?? null));
+    require_once __DIR__ . '/includes/transaction_ref.php';
+    $ref = resolveRequestTransactionRef();
     if ($ref) {
-        header('Location: /check?tx=' . urlencode($ref));
+        // Prefer path-based check URL (safe if providers append more query params later)
+        header('Location: /check/' . rawurlencode($ref));
         exit;
     }
     http_response_code(400);

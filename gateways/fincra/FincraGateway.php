@@ -199,7 +199,7 @@ class FincraGateway implements GatewayInterface
                 'label' => 'Fincra redirect / shared callback',
                 'url' => $base . '/callback',
                 'method' => 'GET/POST',
-                'notes' => 'Checkout redirectUrl can point at /check?tx=...; shared /callback still accepts webhooks.',
+                'notes' => 'Checkout redirectUrl uses /check/{tx} so providers can append ?reference= safely.',
             ],
         ];
     }

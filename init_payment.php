@@ -55,8 +55,12 @@ try {
     ]);
 }
 
+require_once __DIR__ . '/includes/transaction_ref.php';
+
 $gateway = GatewayManager::make($pdo, $gatewayName);
 $dedicatedCallback = $baseUrl . '/callback/' . rawurlencode($gatewayName);
+// Path-based return URL so gateways can safely append ?reference=... without breaking tx
+$redirectUrl = checkStatusUrl($baseUrl, $transaction_id);
 
 $result = $gateway->initiate([
     'amount' => $amount,
@@ -65,7 +69,7 @@ $result = $gateway->initiate([
     'phone' => $phone,
     'email' => $adminEmail,
     'callback_url' => $dedicatedCallback,
-    'redirect_url' => $baseUrl . '/check?tx=' . urlencode($transaction_id),
+    'redirect_url' => $redirectUrl,
 ]);
 
 if (empty($result['ok'])) {
@@ -112,7 +116,7 @@ if ($mode === 'account_details') {
     echo json_encode([
         'status' => 'success',
         'checkout_mode' => 'account_details',
-        'details_url' => 'transfer?tx=' . urlencode($transaction_id),
+        'details_url' => 'transfer/' . rawurlencode($transaction_id),
         'account_details' => $result['account_details'] ?? [],
         'tx' => $transaction_id,
         'gateway' => $gatewayName,
