@@ -39,7 +39,7 @@ if ($page === 'login') {
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
       <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
-      <link rel="stylesheet" href="/assets/admin.css" />
+      <link rel="stylesheet" href="/assets/admin.css?v=2" />
     </head>
     <body>
       <div class="login-wrap">
@@ -231,11 +231,11 @@ $projects = ($page === 'overview' || $page === 'projects') ? fetchProjectStats($
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/admin.css" />
+  <link rel="stylesheet" href="/assets/admin.css?v=2" />
 </head>
 <body>
   <div class="layout" id="adminLayout">
-    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+    <button class="sidebar-backdrop" id="sidebarBackdrop" type="button" aria-label="Close menu" hidden></button>
 
     <aside class="sidebar" id="adminSidebar" aria-label="Admin menu">
       <div class="sidebar-top">
@@ -682,19 +682,33 @@ $projects = ($page === 'overview' || $page === 'projects') ? fetchProjectStats($
       if (!layout || !toggle || !backdrop) return;
 
       function setOpen(open) {
-        layout.classList.toggle('sidebar-open', open);
-        backdrop.hidden = !open;
+        layout.classList.toggle('sidebar-open', !!open);
+        if (open) {
+          backdrop.removeAttribute('hidden');
+        } else {
+          backdrop.setAttribute('hidden', '');
+        }
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        document.body.classList.toggle('no-scroll', open);
+        document.body.classList.toggle('no-scroll', !!open);
       }
 
-      toggle.addEventListener('click', () => setOpen(!layout.classList.contains('sidebar-open')));
-      if (closeBtn) closeBtn.addEventListener('click', () => setOpen(false));
-      backdrop.addEventListener('click', () => setOpen(false));
-      window.addEventListener('keydown', (e) => {
+      toggle.addEventListener('click', function (e) {
+        e.preventDefault();
+        setOpen(!layout.classList.contains('sidebar-open'));
+      });
+      if (closeBtn) {
+        closeBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          setOpen(false);
+        });
+      }
+      backdrop.addEventListener('click', function () {
+        setOpen(false);
+      });
+      window.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') setOpen(false);
       });
-      window.addEventListener('resize', () => {
+      window.addEventListener('resize', function () {
         if (window.innerWidth > 980) setOpen(false);
       });
     })();
