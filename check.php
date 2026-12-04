@@ -128,7 +128,7 @@ $subtitleMap = [
             <?php echo $status === 'success' ? 'Submit Proof & Activate' : 'Waiting for Payment...'; ?>
           </button>
           <?php if ($status === 'pending'): ?>
-            <button class="btn btn-ghost" type="button" onclick="location.reload()">Check status again</button>
+            <button class="btn btn-ghost" type="button" onclick="location.reload()">I've paid — check status now</button>
           <?php endif; ?>
         </div>
 
