@@ -39,7 +39,7 @@ if ($page === 'login') {
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
       <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
-      <link rel="stylesheet" href="../assets/admin.css" />
+      <link rel="stylesheet" href="/assets/admin.css" />
     </head>
     <body>
       <div class="login-wrap">
