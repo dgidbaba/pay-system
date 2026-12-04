@@ -1,13 +1,15 @@
--- Pay-system modular gateways + admin settings
--- Safe to run multiple times where supported.
+-- Pay-system safe migration (additive only)
+-- Prefer running from Admin → Settings → Run migration.
+-- This file is the SQL equivalent for manual/ops use.
+-- It does NOT drop tables, columns, or overwrite existing setting values.
 
 CREATE TABLE IF NOT EXISTS settings (
   setting_key VARCHAR(100) PRIMARY KEY,
   setting_value TEXT NULL,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Optional seed defaults
+-- Seed defaults only when keys are missing (no overwrite)
 INSERT INTO settings (setting_key, setting_value) VALUES
   ('active_gateway', 'squad'),
   ('admin_email', 'paypoint@payfa.app'),
@@ -18,8 +20,30 @@ INSERT INTO settings (setting_key, setting_value) VALUES
   ('check_notice', 'Keep this page open until payment is confirmed, then submit proof to activate.')
 ON DUPLICATE KEY UPDATE setting_key = setting_key;
 
--- transactions extras (run one at a time if your MySQL version lacks IF NOT EXISTS on columns)
+-- Create transactions only on fresh installs.
+-- If the table already exists from the old system, leave it and add missing columns below.
+CREATE TABLE IF NOT EXISTS transactions (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  transaction_id VARCHAR(64) NOT NULL,
+  project_name VARCHAR(191) NULL,
+  amount INT NULL,
+  name VARCHAR(191) NULL,
+  phone VARCHAR(64) NULL,
+  status VARCHAR(32) NULL DEFAULT 'pending',
+  gateway VARCHAR(32) NULL,
+  gateway_reference VARCHAR(191) NULL,
+  payment_reference VARCHAR(191) NULL,
+  link TEXT NULL,
+  created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_transaction_id (transaction_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- For existing legacy tables, add only what is missing.
+-- MySQL before 8.0.12 cannot do IF NOT EXISTS on columns — use Admin → Run migration instead,
+-- or run each ALTER after checking SHOW COLUMNS FROM transactions;
 -- ALTER TABLE transactions ADD COLUMN gateway VARCHAR(32) NULL;
 -- ALTER TABLE transactions ADD COLUMN gateway_reference VARCHAR(191) NULL;
--- ALTER TABLE transactions ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
--- ALTER TABLE transactions ADD COLUMN updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP;
+-- ALTER TABLE transactions ADD COLUMN payment_reference VARCHAR(191) NULL;
+-- ALTER TABLE transactions ADD COLUMN created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP;
+-- ALTER TABLE transactions ADD COLUMN updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP;

@@ -173,7 +173,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $brand = getBrandName($pdo);
         $baseUrl = getBaseUrl($pdo);
     }
+
+    if ($action === 'run_migration') {
+        $_SESSION['migration_result'] = runSafeMigration($pdo);
+        header('Location: /admin/?page=settings');
+        exit;
+    }
 }
+
+$migrationResult = null;
+if (!empty($_SESSION['migration_result']) && is_array($_SESSION['migration_result'])) {
+    $migrationResult = $_SESSION['migration_result'];
+    unset($_SESSION['migration_result']);
+    if (!empty($migrationResult['ok'])) {
+        $flash = $migrationResult['summary'];
+    } else {
+        $error = $migrationResult['summary'];
+    }
+    $page = 'settings';
+}
+$schemaInspect = migratorInspectSchema($pdo);
 
 $nav = [
     'overview' => 'Overview',
@@ -471,6 +490,86 @@ $projects = ($page === 'overview' || $page === 'projects') ? fetchProjectStats($
       <?php endif; ?>
 
       <?php if ($page === 'settings'): ?>
+        <div class="panel" style="margin-bottom:16px">
+          <h2>Database migration</h2>
+          <p class="muted">
+            Safe and additive only: creates missing tables/columns and seeds missing settings.
+            Existing tables, columns, rows, and setting values are never dropped or overwritten.
+          </p>
+
+          <div class="alert <?php echo !empty($schemaInspect['ready']) ? 'ok' : 'err'; ?>">
+            <?php if (!empty($schemaInspect['ready'])): ?>
+              Schema ready — required tables and columns are present.
+            <?php else: ?>
+              Schema incomplete — run migration to add anything missing.
+            <?php endif; ?>
+          </div>
+
+          <div class="table-wrap" style="margin-bottom:14px">
+            <table>
+              <thead><tr><th>Check</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>settings table</td>
+                  <td><?php echo !empty($schemaInspect['settings_table']) ? statusBadge('success') : statusBadge('failed'); ?></td>
+                </tr>
+                <tr>
+                  <td>transactions table</td>
+                  <td><?php echo !empty($schemaInspect['transactions_table']) ? statusBadge('success') : statusBadge('failed'); ?></td>
+                </tr>
+                <tr>
+                  <td>Missing transaction columns</td>
+                  <td>
+                    <?php
+                    $missingCols = $schemaInspect['transaction_columns_missing'] ?? [];
+                    echo $missingCols ? h(implode(', ', $missingCols)) : 'None';
+                    ?>
+                  </td>
+                </tr>
+                <tr>
+                  <td>Missing default settings</td>
+                  <td>
+                    <?php
+                    $missingSettings = $schemaInspect['settings_keys_missing'] ?? [];
+                    echo $missingSettings ? h(implode(', ', $missingSettings)) : 'None';
+                    ?>
+                  </td>
+                </tr>
+                <?php if (!empty($schemaInspect['extra_transaction_columns'])): ?>
+                <tr>
+                  <td>Extra legacy columns (kept)</td>
+                  <td><?php echo h(implode(', ', $schemaInspect['extra_transaction_columns'])); ?></td>
+                </tr>
+                <?php endif; ?>
+              </tbody>
+            </table>
+          </div>
+
+          <form method="POST" onsubmit="return confirm('Run safe migration? This only adds missing structure and will not delete existing data.');">
+            <input type="hidden" name="action" value="run_migration" />
+            <button type="submit">Run migration</button>
+          </form>
+
+          <?php if (is_array($migrationResult)): ?>
+            <div class="alert <?php echo !empty($migrationResult['ok']) ? 'ok' : 'err'; ?>" style="margin-top:14px">
+              <?php echo h($migrationResult['summary'] ?? ''); ?>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Result</th><th>Detail</th></tr></thead>
+                <tbody>
+                <?php foreach (($migrationResult['steps'] ?? []) as $step): ?>
+                  <tr>
+                    <td><?php echo statusBadge(!empty($step['ok']) ? 'success' : 'failed'); ?> <?php echo h($step['action'] ?? ''); ?></td>
+                    <td><?php echo h($step['detail'] ?? ''); ?></td>
+                  </tr>
+                <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+          <?php endif; ?>
+        </div>
+
         <div class="panel">
           <h2>General settings</h2>
           <form method="POST" class="stack-form">
